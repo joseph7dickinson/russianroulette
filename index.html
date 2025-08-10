@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Russian Roulette</title>
+<style>
+  body {
+    background: #111;
+    color: #eee;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+  }
+  .game-container {
+    text-align: center;
+    background: #222;
+    border: 3px solid #555;
+    border-radius: 12px;
+    padding: 20px 40px;
+    width: 380px;
+    box-shadow: 0 0 20px #660000;
+  }
+  h1 {
+    margin-bottom: 8px;
+    color: #ff4444;
+    text-shadow: 0 0 8px #ff0000;
+  }
+  #playerTurn {
+    margin-bottom: 16px;
+    font-size: 20px;
+    font-weight: 700;
+    color: #ffaa00;
+    text-shadow: 0 0 6px #ffaa00;
+  }
+  .cylinder {
+    position: relative;
+    width: 280px;
+    height: 280px;
+    margin: 0 auto 20px auto;
+    border: 5px solid #aa0000;
+    border-radius: 50%;
+    background: radial-gradient(circle at center, #330000 40%, #110000 95%);
+    box-shadow: inset 0 0 20px #990000;
+    transition: transform 1s ease-out;
+  }
+  .shell {
+    position: absolute;
+    width: 50px;
+    height: 70px;
+    background: #444;
+    border-radius: 12px 12px 6px 6px;
+    box-shadow: 0 0 5px #220000;
+    cursor: pointer;
+    transition: background 0.3s ease, transform 0.3s ease;
+    user-select: none;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #eee;
+    font-weight: bold;
+    font-size: 18px;
+    text-shadow: 0 0 3px #000;
+  }
+  .shell.loaded {
+    background: #aa2222;
+    box-shadow: 0 0 10px #ff4444;
+    color: #fff;
+  }
+  .shell.fired {
+    background: #222;
+    box-shadow: none;
+    color: #555;
+    cursor: default;
+    transform: scale(0.8) rotate(20deg);
+  }
+  .controls button {
+    background: #330000;
+    border: none;
+    color: #eee;
+    padding: 10px 16px;
+    margin: 5px 8px;
+    font-size: 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.25s ease;
+    box-shadow: 0 0 8px #660000;
+  }
+  .controls button:disabled {
+    background: #55000055;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .controls button:hover:not(:disabled) {
+    background: #ff0000;
+    box-shadow: 0 0 12px #ff5555;
+  }
+  .message {
+    margin-top: 20px;
+    font-size: 18px;
+    min-height: 24px;
+    color: #ff6666;
+    font-weight: 600;
+    text-shadow: 0 0 4px #ff0000;
+  }
+</style>
+</head>
+<body>
+  <div class="game-container">
+    <h1>Russian Roulette</h1>
+    <div id="playerTurn">Player 1's turn</div>
+    <div id="cylinder" class="cylinder"></div>
+    <div class="controls">
+      <button id="loadShellsBtn">Load Shells</button>
+      <button id="spinBtn" disabled>Spin Cylinder</button>
+      <button id="pullTriggerBtn" disabled>Pull Trigger</button>
+      <button id="resetBtn" disabled>Reset Game</button>
+    </div>
+    <div id="message" class="message"></div>
+  </div>
+<script>
+  const cylinder = document.getElementById('cylinder');
+  const loadShellsBtn = document.getElementById('loadShellsBtn');
+  const spinBtn = document.getElementById('spinBtn');
+  const pullTriggerBtn = document.getElementById('pullTriggerBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const message = document.getElementById('message');
+  const playerTurnDisplay = document.getElementById('playerTurn');
+
+  const TOTAL_SHELLS = 6;
+  const LIVE_SHELLS = 2;
+
+  let shells = [];
+  let currentPosition = 0;
+  let gameActive = false;
+  let currentPlayer = 1;
+
+  function createCylinder() {
+    cylinder.innerHTML = '';
+    shells = Array(TOTAL_SHELLS).fill('blank');
+    currentPosition = 0;
+    currentPlayer = 1;
+    updatePlayerTurn();
+    for (let i = 0; i < TOTAL_SHELLS; i++) {
+      const shell = document.createElement('div');
+      shell.classList.add('shell');
+      shell.style.transform = `rotate(${i * (360 / TOTAL_SHELLS)}deg) translate(0, -110px)`;
+      shell.dataset.index = i;
+      shell.textContent = '';
+      cylinder.appendChild(shell);
+    }
+    updateUI();
+  }
+
+  function loadShells() {
+    shells.fill('blank');
+    let placed = 0;
+    while (placed < LIVE_SHELLS) {
+      const pos = Math.floor(Math.random() * TOTAL_SHELLS);
+      if (shells[pos] === 'blank') {
+        shells[pos] = 'live';
+        placed++;
+      }
+    }
+    currentPosition = 0;
+    gameActive = true;
+    updateUI();
+    message.textContent = 'Shells loaded! Spin the cylinder.';
+    loadShellsBtn.disabled = true;
+    spinBtn.disabled = false;
+    pullTriggerBtn.disabled = true;
+    resetBtn.disabled = false;
+    currentPlayer = 1;
+    updatePlayerTurn();
+  }
+
+  function spinCylinder() {
+    currentPosition = Math.floor(Math.random() * TOTAL_SHELLS);
+    const spins = 3;
+    const finalAngle = (360 / TOTAL_SHELLS) * currentPosition;
+    cylinder.style.transition = 'transform 1s ease-out';
+    cylinder.style.transform = `rotate(${spins * 360 - finalAngle}deg)`;
+    setTimeout(() => {
+      cylinder.style.transition = '';
+      cylinder.style.transform = `rotate(${-finalAngle}deg)`;
+      message.textContent = `Cylinder spun! Player ${currentPlayer}, pull the trigger.`;
+      spinBtn.disabled = true;
+      pullTriggerBtn.disabled = false;
+    }, 1000);
+  }
+
+  function pullTrigger() {
+    if (!gameActive) return;
+
+    const shellState = shells[currentPosition];
+    const shellDivs = cylinder.children;
+    const currentShellDiv = shellDivs[currentPosition];
+
+    if (shellState === 'live') {
+      message.textContent = `BANG! Player ${currentPlayer} got shot! Game over.`;
+      currentShellDiv.classList.add('fired');
+      currentShellDiv.textContent = '💥';
+      flashScreen();
+      gameActive = false;
+      pullTriggerBtn.disabled = true;
+      spinBtn.disabled = true;
+      playerTurnDisplay.textContent = `Player ${currentPlayer} lost!`;
+    } else if (shellState === 'blank') {
+      message.textContent = `Click... Player ${currentPlayer} survived.`;
+      currentShellDiv.classList.add('fired');
+      currentShellDiv.textContent = '●';
+      shells[currentPosition] = 'fired';
+      currentPosition = (currentPosition + 1) % TOTAL_SHELLS;
+
+      if (!shells.includes('blank')) {
+        message.textContent = 'You survived all blanks! Everyone is safe!';
+        gameActive = false;
+        pullTriggerBtn.disabled = true;
+        spinBtn.disabled = true;
+        playerTurnDisplay.textContent = 'Game ended safely!';
+        return;
+      }
+
+      currentPlayer = currentPlayer === 1 ? 2 : 1;
+      updatePlayerTurn();
+      message.textContent += ` Now it is Player ${currentPlayer}'s turn.`;
+    }
+    updateUI();
+  }
+
+  function resetGame() {
+    createCylinder();
+    message.textContent = 'Game reset. Load shells to start.';
+    loadShellsBtn.disabled = false;
+    spinBtn.disabled = true;
+    pullTriggerBtn.disabled = true;
+    resetBtn.disabled = true;
+    gameActive = false;
+    currentPlayer = 1;
+    updatePlayerTurn();
+  }
+
+  function updateUI() {
+    const shellDivs = cylinder.children;
+    for (let i = 0; i < TOTAL_SHELLS; i++) {
+      const shellDiv = shellDivs[i];
+      shellDiv.classList.remove('loaded', 'fired');
+      shellDiv.textContent = '';
+      if (shells[i] === 'fired') {
+        shellDiv.classList.add('fired');
+        shellDiv.textContent = '●';
+      }
+    }
+  }
+
+  function updatePlayerTurn() {
+    playerTurnDisplay.textContent = `Player ${currentPlayer}'s turn`;
+  }
+
+  function flashScreen(color = 'red', duration = 300) {
+    const flash = document.createElement('div');
+    flash.style.position = 'fixed';
+    flash.style.top = 0;
+    flash.style.left = 0;
+    flash.style.width = '100vw';
+    flash.style.height = '100vh';
+    flash.style.backgroundColor = color;
+    flash.style.opacity = '0.7';
+    flash.style.zIndex = '9999';
+    flash.style.pointerEvents = 'none';
+    flash.style.transition = `opacity ${duration}ms ease-out`;
+    document.body.appendChild(flash);
+    setTimeout(() => {
+      flash.style.opacity = '0';
+    }, 50);
+    setTimeout(() => {
+      document.body.removeChild(flash);
+    }, duration + 50);
+  }
+
+  loadShellsBtn.addEventListener('click', loadShells);
+  spinBtn.addEventListener('click', spinCylinder);
+  pullTriggerBtn.addEventListener('click', pullTrigger);
+  resetBtn.addEventListener('click', resetGame);
+
+  resetGame();
+</script>
+</body>
+</html>
